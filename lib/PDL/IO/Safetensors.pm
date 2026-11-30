@@ -163,7 +163,8 @@ PDL::IO::Safetensors - Read and write HuggingFace Safetensors files as PDL ndarr
 =head1 DESCRIPTION
 
 C<PDL::IO::Safetensors> provides pure-Perl reading and writing of HuggingFace
-C<.safetensors> model weight files directly to and from L<PDL> ndarrays.
+Safetensors (C<.safetensors>) model weight files directly to and from L<PDL>
+ndarrays.
 
 =head1 FUNCTIONS
 
