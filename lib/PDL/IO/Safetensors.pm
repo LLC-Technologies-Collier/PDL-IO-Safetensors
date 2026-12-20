@@ -14,13 +14,24 @@ our $VERSION   = '0.016';
 our @EXPORT_OK = qw(rsafetensors wsafetensors safetensors_header);
 
 my %DTYPE_TO_PDL = (
-    F64 => PDL::double(),
-    F32 => PDL::float(),
-    I64 => PDL::longlong(),
-    I32 => PDL::long(),
-    I16 => PDL::short(),
-    U8  => PDL::byte(),
-    I8  => PDL::sbyte(),
+    F64     => PDL::double(),
+    F32     => PDL::float(),
+    F16     => PDL::ushort(),
+    BF16    => PDL::ushort(),
+    F8_E4M3 => PDL::byte(),
+    BOOL    => PDL::byte(),
+    I64     => PDL::longlong(),
+    I32     => PDL::long(),
+    I16     => PDL::short(),
+    U8      => PDL::byte(),
+    I8      => PDL::sbyte(),
+);
+
+my %LOGICAL_DTYPE_MAP = (
+    F16     => 'f16',
+    BF16    => 'bf16',
+    F8_E4M3 => 'fp8_e4m3',
+    BOOL    => 'bool',
 );
 
 my %PDL_TO_DTYPE = (
@@ -69,8 +80,9 @@ sub safetensors_header {
 }
 
 sub rsafetensors {
-    my ($file) = @_;
+    my ($file, %opts) = @_;
     croak 'Filename required' unless defined $file;
+    my $upcast_float = exists $opts{upcast_float} ? $opts{upcast_float} : 0;
     open my $fh, '<:raw', $file or croak "Cannot open '$file': $!";
     my ($header, $header_len, $file_size) = _read_header_fh($fh);
 
