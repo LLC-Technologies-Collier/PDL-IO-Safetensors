@@ -140,11 +140,15 @@ sub rsafetensors {
         my $pdl = PDL->zeroes($pdl_type, @shape);
         ${ $pdl->get_dataref } = $raw;
         $pdl->upd_data;
-        $pdl->sethdr({
+        my $hdr_hash = {
             name   => $name,
             format => 'safetensors',
             meta   => { %{$file_meta} },
-        });
+        };
+        if (exists $LOGICAL_DTYPE_MAP{$dtype}) {
+            $hdr_hash->{logical_dtype} = $LOGICAL_DTYPE_MAP{$dtype};
+        }
+        $pdl->sethdr($hdr_hash);
         $tensors{$name} = $pdl;
     }
 
@@ -153,9 +157,11 @@ sub rsafetensors {
 }
 
 sub wsafetensors {
-    my ($file, $tensors, $metadata) = @_;
-    croak 'Filename and tensor hashref required'
+    my ($file, $tensors, $metadata, %opts) = @_;
+    croak 'Filename and ndarray hashref required'
         unless defined $file && ref($tensors) eq 'HASH';
+    my $dtypes_map = ref($opts{dtypes}) eq 'HASH' ? $opts{dtypes} : {};
+    my %logical_to_sf = reverse %LOGICAL_DTYPE_MAP;
 
     my %header;
     my %explicit_meta = (ref($metadata) eq 'HASH') ? %{$metadata} : ();
@@ -187,8 +193,15 @@ sub wsafetensors {
         }
 
         my $type_name = $pdl->type->ioname;
-        my $dtype = $PDL_TO_DTYPE{$type_name}
-            // croak "Unsupported PDL type '$type_name' for '$name'";
+        if ($type_name eq 'indx' || $pdl->type == PDL::indx()) {
+            croak "PDL_IND is not supported for safetensors serialization ('$name'); cast explicitly to long or longlong";
+        }
+        my $logical = $dtypes_map->{$name}
+            // (ref($hdr) eq 'HASH' ? $hdr->{logical_dtype} : undef);
+        my $dtype = (defined $logical && exists $logical_to_sf{$logical})
+            ? $logical_to_sf{$logical}
+            : ($PDL_TO_DTYPE{$type_name}
+                // croak "Unsupported PDL type '$type_name' for '$name'");
 
         my $contig = $pdl->is_inplace ? $pdl : $pdl->make_physical;
         my $raw    = ${ $contig->get_dataref };
