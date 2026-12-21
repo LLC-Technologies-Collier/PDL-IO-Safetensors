@@ -1,5 +1,10 @@
 Revision history for PDL-IO-Safetensors
 
+0.017  2026-12-21
+        - Add low-precision hdr->{logical_dtype} metadata and upcast_float option in rsafetensors.
+        - Add dtypes map option in wsafetensors and fail-closed PDL_IND rejection.
+        - Update MANIFEST with missing test files.
+
 0.016  2026-12-11
         - Trim filler wording in documentation.
 
