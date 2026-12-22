@@ -95,7 +95,7 @@ sub rsafetensors {
     for my $name (sort keys %{$header}) {
         next if $name eq '__metadata__';
         my $info = $header->{$name};
-        croak "Invalid tensor metadata for '$name'" unless ref($info) eq 'HASH';
+        croak "Invalid ndarray metadata for '$name'" unless ref($info) eq 'HASH';
         my $dtype = $info->{dtype} // croak "Missing dtype for '$name'";
         my $pdl_type = $DTYPE_TO_PDL{$dtype}
             // croak "Unsupported safetensors dtype '$dtype' for '$name'";
@@ -107,7 +107,7 @@ sub rsafetensors {
             unless defined $start && defined $end
                 && $start =~ /\A\d+\z/ && $end =~ /\A\d+\z/
                 && $start <= $end;
-        croak "Tensor '$name' data_offsets exceed file size"
+        croak "Ndarray '$name' data_offsets exceed file size"
             if $end > $file_size - $data_start;
         my $byte_len = $end - $start;
 
@@ -125,14 +125,14 @@ sub rsafetensors {
         croak "Byte size overflow for '$name'"
             if $nelem > int($MAX_SAFE_INT / $elem_bytes);
         my $expected_bytes = $nelem * $elem_bytes;
-        croak "Tensor '$name' data_offsets length ($byte_len) != expected ($expected_bytes)"
+        croak "Ndarray '$name' data_offsets length ($byte_len) != expected ($expected_bytes)"
             unless $byte_len == $expected_bytes;
 
         seek($fh, $data_start + $start, 0) or croak "seek failed: $!";
         my $raw = '';
         if ($byte_len > 0) {
             my $got = read($fh, $raw, $byte_len);
-            croak "Truncated tensor data for '$name'" unless defined $got && $got == $byte_len;
+            croak "Truncated ndarray data for '$name'" unless defined $got && $got == $byte_len;
         }
         croak "Payload length mismatch for '$name'" unless length($raw) == $expected_bytes;
 
@@ -181,7 +181,7 @@ sub wsafetensors {
             for my $k (sort keys %{ $hdr->{meta} }) {
                 next if exists $explicit_meta{$k};
                 my $v = $hdr->{meta}{$k};
-                croak "Metadata key '$k' on tensor '$name' must be a scalar"
+                croak "Metadata key '$k' on ndarray '$name' must be a scalar"
                     if ref($v);
                 my $str = defined($v) ? "$v" : '';
                 if (exists $harvested_meta{$k} && $harvested_meta{$k} ne $str) {
@@ -277,7 +277,7 @@ conflicting values for the same C<meta> key without an explicit override.
 
 =head2 rsafetensors($file)
 
-Reads all tensors from C<$file> and returns a hashref mapping tensor names to
+Reads all ndarrays from C<$file> and returns a hashref mapping ndarray names to
 L<PDL> ndarrays. Each returned ndarray has its C<hdr> populated as:
 
     {
@@ -315,16 +315,16 @@ C<__metadata__> hashref to C<wsafetensors>:
 
     wsafetensors($path, $tensors, { format => 'pt', framework => 'pdl' });
 
-=head2 2. Inspect the JSON Header Without Loading Tensor Data
+=head2 2. Inspect the JSON Header Without Loading Ndarray Data
 
 Use C<safetensors_header> to inspect metadata, dtypes, row-major shapes, and
-byte offsets without reading tensor payloads:
+byte offsets without reading ndarray payloads:
 
     my $hdr = safetensors_header($path);
     print 'Format: ', $hdr->{__metadata__}{format}, "\n";
     for my $name (sort grep { $_ ne '__metadata__' } keys %{$hdr}) {
         my $info = $hdr->{$name};
-        printf "Tensor %-15s dtype=%-3s shape=[%s] bytes=%d\n",
+        printf "Ndarray %-15s dtype=%-3s shape=[%s] bytes=%d\n",
             $name,
             $info->{dtype},
             join(',', @{ $info->{shape} }),
@@ -348,7 +348,7 @@ script.
 
 =head1 TYPES
 
-Supports real numeric tensor dtypes defined by the Safetensors specification
+Supports real numeric ndarray dtypes defined by the Safetensors specification
 (C<F32>/C<float>, C<F64>/C<double>, C<I8>/C<sbyte>, C<U8>/C<byte>,
 C<I16>/C<short>, C<U16>/C<ushort>, C<I32>/C<long>, C<U32>/C<ulong>,
 C<I64>/C<longlong>, C<U64>/C<ulonglong>). Complex types are not part of the
