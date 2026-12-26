@@ -267,28 +267,75 @@ ndarrays.
 
 =head1 FUNCTIONS
 
-=head2 wsafetensors($file, \%tensors, [\%metadata])
+=head2 wsafetensors
 
-Writes a hashref of named L<PDL> ndarrays to C<$file> in Safetensors format.
-File-level C<__metadata__> entries are harvested from each ndarray's
-C<< $pdl->hdr->{meta} >> hashref when present; any keys supplied in the
-optional C<\%metadata> argument take precedence. Croaks if two tensors carry
-conflicting values for the same C<meta> key without an explicit override.
+=for ref
 
-=head2 rsafetensors($file)
+Write a hashref of named ndarrays to a Safetensors file.
 
-Reads all ndarrays from C<$file> and returns a hashref mapping ndarray names to
-L<PDL> ndarrays. Each returned ndarray has its C<hdr> populated as:
+=for usage
+
+    wsafetensors($file, \%ndarrays);
+    wsafetensors($file, \%ndarrays, \%metadata);
+    wsafetensors($file, \%ndarrays, \%metadata,
+        dtypes => { weight => 'bf16' });
+
+Returns 1. The shape in the file is the PDL dimensions in reverse order.
+
+Metadata in the C<meta> hashref of the ndarrays' headers, as left there by
+L</rsafetensors>, is written to C<__metadata__> too. A value in C<%metadata>
+takes precedence over a header value. All values are stored as strings.
+
+C<dtypes> maps ndarray names to C<f16>, C<bf16>, C<fp8_e4m3>, or C<bool>. It
+labels data that is already encoded that way, in C<ushort> ndarrays for the
+16-bit types and C<byte> ndarrays for the others; it does not convert or check
+anything. The default is C<logical_dtype> in the ndarray's header. Other names
+are ignored.
+
+Dies if the headers of two ndarrays disagree about a metadata value, if a
+metadata value is a reference, or if a type is not in L</TYPES>.
+
+=head2 rsafetensors
+
+=for ref
+
+Read all ndarrays of a Safetensors file.
+
+=for usage
+
+    my $ndarrays = rsafetensors($file);
+
+Returns a hashref of ndarrays by name. The PDL dimensions are the shape in the
+file in reverse order. Each ndarray's header is:
 
     {
-        name   => $tensor_name,
-        format => 'safetensors',
-        meta   => { %file_metadata },
+        name          => $name,
+        format        => 'safetensors',
+        meta          => { %file_metadata },
+        logical_dtype => 'bf16',
     }
 
-=head2 safetensors_header($file)
+C<logical_dtype> is there only for C<F16> (C<f16>), C<BF16> (C<bf16>),
+C<F8_E4M3> (C<fp8_e4m3>), and C<BOOL> (C<bool>). The first three are not
+converted to numbers: the ndarray holds the raw bits. The C<upcast_float>
+option is accepted but has no effect.
 
-Reads and returns only the decoded JSON header from C<$file>.
+Dies if the file is damaged or holds a type that is not in L</TYPES>.
+
+=head2 safetensors_header
+
+=for ref
+
+Read the header of a Safetensors file, without the data.
+
+=for usage
+
+    my $header = safetensors_header($file);
+
+Returns the decoded JSON header: a hashref with one entry per ndarray, each a
+hashref with C<dtype>, C<shape> (row-major, the reverse of the PDL dimensions),
+and C<data_offsets>. File metadata, if any, is under C<__metadata__>. Dies if
+the header is damaged or longer than 100 MB.
 
 =head1 TUTORIAL
 
@@ -348,11 +395,15 @@ script.
 
 =head1 TYPES
 
-Supports real numeric ndarray dtypes defined by the Safetensors specification
-(C<F32>/C<float>, C<F64>/C<double>, C<I8>/C<sbyte>, C<U8>/C<byte>,
-C<I16>/C<short>, C<U16>/C<ushort>, C<I32>/C<long>, C<U32>/C<ulong>,
-C<I64>/C<longlong>, C<U64>/C<ulonglong>). Complex types are not part of the
-Safetensors format specification.
+Reads and writes C<F32> (C<float>), C<F64> (C<double>), C<I8> (C<sbyte>),
+C<U8> (C<byte>), C<I16> (C<short>), C<I32> (C<long>), and C<I64>
+(C<longlong>).
+
+C<F16> and C<BF16> are read as the raw bits in C<ushort> ndarrays, C<F8_E4M3>
+as the raw bits in C<byte> ndarrays, and C<BOOL> as C<byte>. Writing these
+needs a C<logical_dtype> header or the C<dtypes> option of L</wsafetensors>.
+
+C<U16>, C<U32>, C<U64>, and complex types are not supported.
 
 =head1 AUTHOR
 
